@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกรายจ่ายอย่างเดียว (Expense Tracker)</title>
+
+    <!-- Google Fonts: Sarabun & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Sarabun"', '"Inter"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Hide number input arrows */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tab-panel {
+            animation: tabSlideFade 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes tabSlideFade {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-rose-50/70 via-slate-50 to-pink-50/50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-rose-200/70 shadow-sm shadow-rose-100/40">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-500/25">
+                    <i data-lucide="receipt" class="h-5 w-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Expense Tracker</h1>
+                    <p class="text-xs text-slate-500">ระบบบันทึกรายจ่ายอย่างเดียว</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="confirmResetAll()" class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-xl transition-colors border border-slate-200 hover:border-rose-200">
+                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                    <span class="hidden sm:inline">ล้างข้อมูลทั้งหมด</span>
+                </button>
+            </div>
+        </div>
+        <!-- Tab Navigation Bar -->
+        <nav class="max-w-5xl mx-auto px-4 sm:px-6 border-t border-rose-100/80 bg-rose-50/40">
+            <div class="flex gap-2 py-2 overflow-x-auto">
+                <button id="tab-btn-home" onclick="switchTab('home')" class="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap bg-brand-600 text-white shadow-sm shadow-brand-500/25">
+                    <i data-lucide="home" class="h-4 w-4"></i>
+                    <span>หน้าหลัก (บันทึกและรายการ)</span>
+                </button>
+                <button id="tab-btn-analytics" onclick="switchTab('analytics')" class="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap text-slate-600 hover:text-brand-600 hover:bg-brand-50">
+                    <i data-lucide="bar-chart-3" class="h-4 w-4"></i>
+                    <span>กราฟวิเคราะห์รายจ่าย</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6">
+
+        <!-- ==================== TAB 1: HOME ==================== -->
+        <div id="tab-home" class="tab-panel space-y-6">
+            <!-- 1. Add / Edit Expense Form -->
+            <section class="bg-white rounded-2xl border border-rose-200/70 shadow-md shadow-rose-100/50 overflow-hidden">
+                <div class="bg-gradient-to-r from-rose-600 to-pink-600 px-5 sm:px-6 py-3.5 flex items-center justify-between text-white">
+                    <h2 id="form-title" class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="h-5 w-5 text-rose-100"></i>
+                        บันทึกรายจ่ายใหม่
+                    </h2>
+                    <button id="cancel-edit-btn" onclick="resetForm()" class="hidden text-xs font-semibold text-white bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg transition-colors">
+                        ยกเลิกการแก้ไข
+                    </button>
+                </div>
+
+                <form id="expense-form" onsubmit="handleSaveExpense(event)" class="p-5 sm:p-6 space-y-4">
+                    <input type="hidden" id="ex-id">
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        <!-- Title -->
+                        <div class="md:col-span-5">
+                            <label for="ex-title" class="block text-xs font-semibold text-slate-600 mb-1.5">ชื่อรายการ <span class="text-rose-500">*</span></label>
+                            <input id="ex-title" type="text" value="อาหาร" required placeholder="เช่น ค่าข้าวกลางวัน, ค่ารถไฟฟ้า, ค่าเน็ต" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                        </div>
+
+                        <!-- Amount -->
+                        <div class="md:col-span-3">
+                            <label for="ex-amount" class="block text-xs font-semibold text-slate-600 mb-1.5">จำนวนเงิน (บาท) <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">฿</span>
+                                <input id="ex-amount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full pl-8 pr-3.5 py-2.5 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Date -->
+                        <div class="md:col-span-4">
+                            <label for="ex-date" class="block text-xs font-semibold text-slate-600 mb-1.5">วันที่ <span class="text-rose-500">*</span></label>
+                            <input id="ex-date" type="date" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                        <!-- Optional Note -->
+                        <div class="md:col-span-8">
+                            <label for="ex-note" class="block text-xs font-semibold text-slate-600 mb-1.5">หมายเหตุเพิ่มเติม <span class="text-slate-400 font-normal">(ไม่บังคับ)</span></label>
+                            <input id="ex-note" type="text" placeholder="รายละเอียดเพิ่มเติม เช่น ร้านที่ซื้อ, วิธีจ่าย..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div class="md:col-span-4">
+                            <button id="submit-btn" type="submit" class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-brand-600 to-pink-600 hover:from-brand-700 hover:to-pink-700 active:scale-[0.99] shadow-md shadow-brand-500/30 transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="save" class="h-4 w-4"></i>
+                                บันทึกรายจ่าย
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- 3. Expense List Section -->
+            <section class="bg-white rounded-2xl border border-rose-200/70 shadow-md shadow-rose-100/50 overflow-hidden">
+                <!-- Toolbar -->
+                <div class="p-4 sm:p-5 bg-rose-50/60 border-b border-rose-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <span class="p-1.5 rounded-lg bg-brand-600 text-white shadow-sm shadow-brand-500/20">
+                            <i data-lucide="history" class="h-4 w-4"></i>
+                        </span>
+                        รายการรายจ่ายทั้งหมด
+                    </h2>
+
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                        <!-- Period Mode Filter (All / Daily / Weekly / Monthly) -->
+                        <div class="relative">
+                            <select id="filter-mode" onchange="onFilterModeChange()" class="w-full sm:w-36 px-3.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium text-slate-700">
+                                <option value="all">ทั้งหมด</option>
+                                <option value="day">รายวัน</option>
+                                <option value="week">รายสัปดาห์</option>
+                                <option value="month">รายเดือน</option>
+                            </select>
+                        </div>
+
+                        <!-- Dynamic Period Value Filter (populated based on mode) -->
+                        <div id="filter-value-wrapper" class="relative hidden">
+                            <select id="filter-value" onchange="renderExpenses()" class="w-full sm:w-48 px-3.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium text-slate-700">
+                            </select>
+                        </div>
+
+                        <!-- Search Input -->
+                        <div class="relative sm:w-56">
+                            <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"></i>
+                            <input id="search-input" type="text" oninput="renderExpenses()" placeholder="ค้นหาชื่อรายการหรือหมายเหตุ..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-rose-50/90 border-b border-rose-200/70 text-xs font-bold text-rose-900/80">
+                                <th class="px-5 py-3 w-32">วันที่</th>
+                                <th class="px-5 py-3">ชื่อรายการ & หมายเหตุ</th>
+                                <th class="px-5 py-3 text-right w-36">จำนวนเงิน</th>
+                                <th class="px-5 py-3 text-center w-24">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expenses-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden py-12 px-4 text-center text-slate-400">
+                    <i data-lucide="inbox" class="h-12 w-12 mx-auto mb-2.5 opacity-40"></i>
+                    <p class="text-sm font-medium text-slate-500">ไม่พบรายการรายจ่าย</p>
+                    <p class="text-xs mt-1">ลองเปลี่ยนตัวกรอง หรือเพิ่มรายการรายจ่ายใหม่ด้านบน</p>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ==================== TAB 2: ANALYTICS ==================== -->
+        <div id="tab-analytics" class="tab-panel hidden space-y-6">
+
+            <!-- Summary Cards (Moved from Home Tab, keeping original compact design) -->
+            <section class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+                <!-- Today's Expense -->
+                <div class="col-span-2 sm:col-span-1 bg-gradient-to-br from-rose-600 to-rose-700 rounded-xl sm:rounded-2xl p-3 sm:p-5 text-white shadow-md shadow-rose-600/15 relative overflow-hidden">
+                    <div class="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-white/10 blur-xl"></div>
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="text-xs sm:text-sm font-medium text-rose-100 block">รายจ่ายวันนี้</span>
+                            <div id="summary-today" class="text-xl sm:text-2xl font-bold tracking-tight mt-0.5 truncate">฿0.00</div>
+                            <p id="summary-today-count" class="text-[11px] sm:text-xs text-rose-100/80 mt-0.5">0 รายการในวันนี้</p>
+                        </div>
+                        <div class="p-2 rounded-lg sm:rounded-xl bg-white/15 shrink-0">
+                            <i data-lucide="calendar-check-2" class="h-4 w-4 sm:h-5 sm:w-5 text-white"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- This Week's Expense -->
+                <div class="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-slate-200 shadow-sm">
+                    <div class="flex items-start justify-between gap-1.5">
+                        <span class="text-xs sm:text-sm font-medium text-slate-500 leading-tight">สัปดาห์นี้</span>
+                        <div class="p-1.5 sm:p-2 rounded-lg bg-amber-50 text-amber-600 shrink-0">
+                            <i data-lucide="calendar-range" class="h-3.5 w-3.5 sm:h-5 sm:w-5"></i>
+                        </div>
+                    </div>
+                    <div id="summary-week" class="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight mt-1 truncate">฿0.00</div>
+                    <p id="summary-week-label" class="text-[10px] sm:text-xs text-slate-400 mt-0.5 truncate">จันทร์ - อาทิตย์</p>
+                </div>
+
+                <!-- This Month Expense -->
+                <div class="bg-white rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-slate-200 shadow-sm">
+                    <div class="flex items-start justify-between gap-1.5">
+                        <span class="text-xs sm:text-sm font-medium text-slate-500 leading-tight">เดือนนี้</span>
+                        <div class="p-1.5 sm:p-2 rounded-lg bg-slate-100 text-slate-600 shrink-0">
+                            <i data-lucide="wallet" class="h-3.5 w-3.5 sm:h-5 sm:w-5"></i>
+                        </div>
+                    </div>
+                    <div id="summary-month" class="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight mt-1 truncate">฿0.00</div>
+                    <p id="summary-month-label" class="text-[10px] sm:text-xs text-slate-400 mt-0.5 truncate">เดือนปัจจุบัน</p>
+                </div>
+            </section>
+
+            <!-- Analytics Header Banner -->
+            <section class="bg-gradient-to-r from-rose-50 via-pink-50 to-orange-50 border border-rose-100 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="bar-chart-3" class="h-5 w-5 text-brand-600"></i>
+                        สรุปและกราฟวิเคราะห์รายจ่าย
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-1">แสดงผลแยกตามรายวัน รายสัปดาห์ และรายเดือน อัปเดตแบบ Real-time</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-semibold text-rose-700 bg-white/80 px-3.5 py-2 rounded-xl border border-rose-200/70 self-start sm:self-auto">
+                    <i data-lucide="database" class="h-4 w-4"></i>
+                    <span id="analytics-total-items">รวมทั้งหมด 0 รายการ</span>
+                </div>
+            </section>
+
+            <!-- 1. Daily Chart (Full Width) -->
+            <section class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
+                            กราฟรายจ่ายรายวัน
+                        </h3>
+                        <p class="text-xs text-slate-400">ยอดรวมรายจ่ายในแต่ละวัน (เรียงจาก 14 วันล่าสุดที่มีการบันทึก)</p>
+                    </div>
+                    <span id="daily-chart-badge" class="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-1 rounded-full self-start sm:self-auto">รายวัน</span>
+                </div>
+                <div class="relative h-64 sm:h-72">
+                    <canvas id="dailyChart"></canvas>
+                    <div id="daily-chart-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 text-xs">
+                        <i data-lucide="bar-chart-2" class="h-10 w-10 mb-2 opacity-40"></i>
+                        ยังไม่มีข้อมูลรายจ่ายสำหรับแสดงกราฟรายวัน
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Weekly & Monthly Charts (2-Column Responsive Grid) -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                <!-- Weekly Chart -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm flex flex-col">
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+                                กราฟรายจ่ายรายสัปดาห์
+                            </h3>
+                            <p class="text-xs text-slate-400">รวมยอดจันทร์–อาทิตย์ (6 สัปดาห์ล่าสุด)</p>
+                        </div>
+                        <span class="text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-1 rounded-full">รายสัปดาห์</span>
+                    </div>
+                    <div class="relative h-64 flex-1">
+                        <canvas id="weeklyChart"></canvas>
+                        <div id="weekly-chart-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 text-xs">
+                            <i data-lucide="calendar-range" class="h-10 w-10 mb-2 opacity-40"></i>
+                            ยังไม่มีข้อมูลรายจ่ายสำหรับแสดงกราฟรายสัปดาห์
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monthly Chart -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm flex flex-col">
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <span class="h-2.5 w-2.5 rounded-full bg-pink-500"></span>
+                                กราฟรายจ่ายรายเดือน
+                            </h3>
+                            <p class="text-xs text-slate-400">ยอดรวมแยกตามเดือน (6–12 เดือนล่าสุด)</p>
+                        </div>
+                        <span class="text-xs font-semibold text-pink-700 bg-pink-50 px-3 py-1 rounded-full">รายเดือน</span>
+                    </div>
+                    <div class="relative h-64 flex-1">
+                        <canvas id="monthlyChart"></canvas>
+                        <div id="monthly-chart-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 text-xs">
+                            <i data-lucide="calendar" class="h-10 w-10 mb-2 opacity-40"></i>
+                            ยังไม่มีข้อมูลรายจ่ายสำหรับแสดงกราฟรายเดือน
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                    <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+                </div>
+                <div>
+                    <h3 id="confirm-title" class="text-base font-bold text-slate-900">ยืนยันการทำรายการ</h3>
+                    <p id="confirm-message" class="text-xs text-slate-500 mt-0.5">คุณแน่ใจหรือไม่?</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 mt-5">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                    ยกเลิก
+                </button>
+                <button id="confirm-yes-btn" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition-colors">
+                    ยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-16 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="h-4 w-4 text-emerald-400"></i>
+            <span id="toast-message">บันทึกเรียบร้อยแล้ว</span>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'expense_tracker_only_v1';
+
+        function toLocalDateStr(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getTodayOffset(daysAgo = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() - daysAgo);
+            return toLocalDateStr(d);
+        }
+
+        // Sample Data (spanning multiple days, weeks, and months so all 3 charts look rich on first load)
+        const SAMPLE_EXPENSES = [
+            { id: 'ex-1', title: 'อาหาร', amount: 65, date: getTodayOffset(0), note: 'ข้าวมันไก่กลางวัน' },
+            { id: 'ex-2', title: 'กาแฟเย็น', amount: 55, date: getTodayOffset(0), note: 'อเมริกาโน่ไม่หวาน' },
+            { id: 'ex-3', title: 'ค่ารถไฟฟ้า BTS', amount: 94, date: getTodayOffset(1), note: 'ไป-กลับ' },
+            { id: 'ex-4', title: 'อาหาร', amount: 120, date: getTodayOffset(2), note: 'ก๋วยเตี๋ยวเรือ + น้ำ' },
+            { id: 'ex-5', title: 'อาหาร', amount: 85, date: getTodayOffset(4), note: 'ตามสั่งมื้อเย็น' },
+            { id: 'ex-6', title: 'ซื้อของเข้าบ้าน', amount: 420, date: getTodayOffset(7), note: 'สบู่ ยาสีฟัน น้ำยาล้างจาน' },
+            { id: 'ex-7', title: 'อาหาร', amount: 210, date: getTodayOffset(9), note: 'ชาบูกับเพื่อน' },
+            { id: 'ex-8', title: 'ค่าน้ำมันรถ', amount: 600, date: getTodayOffset(14), note: 'เติมเต็มถัง' },
+            { id: 'ex-9', title: 'ค่าอินเทอร์เน็ตมือถือ', amount: 599, date: getTodayOffset(18), note: 'รายเดือน' },
+            { id: 'ex-10', title: 'อาหาร', amount: 350, date: getTodayOffset(25), note: 'มื้อเย็นครอบครัว' },
+            { id: 'ex-11', title: 'ค่าไฟฟ้า', amount: 1180, date: getTodayOffset(35), note: 'บิลเดือนที่แล้ว' },
+            { id: 'ex-12', title: 'อาหาร', amount: 165, date: getTodayOffset(42), note: 'ร้านอาหารญี่ปุ่น' },
+            { id: 'ex-13', title: 'ของใช้ส่วนตัว', amount: 480, date: getTodayOffset(68), note: 'ช้อปปิ้งออนไลน์' },
+            { id: 'ex-14', title: 'ค่าเน็ตบ้าน', amount: 699, date: getTodayOffset(95), note: 'ไฟเบอร์รายเดือน' },
+            { id: 'ex-15', title: 'อาหาร', amount: 290, date: getTodayOffset(125), note: 'บุฟเฟ่ต์' }
+        ];
+
+        let expenses = [];
+        let activeTab = 'home'; // 'home' | 'analytics'
+        let dailyChartInstance = null;
+        let weeklyChartInstance = null;
+        let monthlyChartInstance = null;
+        let confirmCallback = null;
+
+        function initApp() {
+            loadExpenses();
+            document.getElementById('ex-title').value = 'อาหาร';
+            document.getElementById('ex-date').value = getTodayOffset(0);
+            updateUI();
+        }
+
+        // Tab Switching
+        function switchTab(tab) {
+            activeTab = tab;
+            const homePanel = document.getElementById('tab-home');
+            const analyticsPanel = document.getElementById('tab-analytics');
+            const homeBtn = document.getElementById('tab-btn-home');
+            const analyticsBtn = document.getElementById('tab-btn-analytics');
+
+            const activeClass = 'flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap bg-brand-600 text-white shadow-sm shadow-brand-500/25';
+            const inactiveClass = 'flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap text-slate-600 hover:text-brand-600 hover:bg-brand-50';
+
+            if (tab === 'home') {
+                homePanel.classList.remove('hidden');
+                analyticsPanel.classList.add('hidden');
+                homeBtn.className = activeClass;
+                analyticsBtn.className = inactiveClass;
+            } else {
+                homePanel.classList.add('hidden');
+                analyticsPanel.classList.remove('hidden');
+                homeBtn.className = inactiveClass;
+                analyticsBtn.className = activeClass;
+                // Render charts after container becomes visible for accurate sizing
+                renderAllCharts();
+            }
+            lucide.createIcons();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function loadExpenses() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw !== null) {
+                    expenses = JSON.parse(raw);
+                } else {
+                    expenses = [...SAMPLE_EXPENSES];
+                    saveExpenses();
+                }
+            } catch (e) {
+                console.error('Failed to read localStorage:', e);
+                expenses = [...SAMPLE_EXPENSES];
+            }
+        }
+
+        function saveExpenses() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+        }
+
+        function formatCurrency(val) {
+            return '฿' + Number(val).toLocaleString('th-TH', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatDateThai(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            return d.toLocaleDateString('th-TH', {
+                day: 'numeric',
+                month: 'short',
+                year: '2-digit'
+            });
+        }
+
+        function formatMonthThai(ym) {
+            const [year, month] = ym.split('-');
+            const d = new Date(Number(year), Number(month) - 1, 1);
+            return d.toLocaleDateString('th-TH', {
+                month: 'long',
+                year: 'numeric'
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 1. Summary Cards
+        function renderSummary() {
+            const todayStr = getTodayOffset(0);
+            const todayItems = expenses.filter(item => item.date === todayStr);
+            const todayTotal = todayItems.reduce((sum, item) => sum + Number(item.amount), 0);
+
+            document.getElementById('summary-today').textContent = formatCurrency(todayTotal);
+            document.getElementById('summary-today-count').textContent = `${todayItems.length} รายการในวันนี้`;
+
+            // This Week (Monday - Sunday)
+            const monday = getMondayOfDate(todayStr);
+            const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+            const mondayStr = toLocalDateStr(monday);
+            const sundayStr = toLocalDateStr(sunday);
+
+            const weekItems = expenses.filter(item => item.date >= mondayStr && item.date <= sundayStr);
+            const weekTotal = weekItems.reduce((sum, item) => sum + Number(item.amount), 0);
+
+            document.getElementById('summary-week').textContent = formatCurrency(weekTotal);
+            document.getElementById('summary-week-label').textContent = `${formatDateThai(mondayStr)} - ${formatDateThai(sundayStr)} (${weekItems.length} รายการ)`;
+
+            // This Month
+            const currentMonth = todayStr.slice(0, 7);
+            const monthItems = expenses.filter(item => item.date.startsWith(currentMonth));
+            const monthTotal = monthItems.reduce((sum, item) => sum + Number(item.amount), 0);
+
+            document.getElementById('summary-month').textContent = formatCurrency(monthTotal);
+            document.getElementById('summary-month-label').textContent = formatMonthThai(currentMonth);
+        }
+
+        function updateUI() {
+            renderSummary();
+            populateFilterValues();
+            renderExpenses();
+            document.getElementById('analytics-total-items').textContent = `รวมทั้งหมด ${expenses.length.toLocaleString('th-TH')} รายการ`;
+            if (activeTab === 'analytics') {
+                renderAllCharts();
+            }
+            lucide.createIcons();
+        }
+
+        function onFilterModeChange() {
+            populateFilterValues();
+            renderExpenses();
+        }
+
+        function populateFilterValues() {
+            const mode = document.getElementById('filter-mode').value;
+            const wrapper = document.getElementById('filter-value-wrapper');
+            const select = document.getElementById('filter-value');
+            const currentValue = select.value;
+
+            if (mode === 'all') {
+                wrapper.classList.add('hidden');
+                select.innerHTML = '';
+                return;
+            }
+
+            wrapper.classList.remove('hidden');
+
+            if (mode === 'day') {
+                const days = [...new Set(expenses.map(item => item.date))].sort().reverse();
+                select.innerHTML = `<option value="all">ทุกวัน (ทั้งหมด)</option>` +
+                    days.map(d => `<option value="${d}">${formatDateThai(d)}</option>`).join('');
+                if (days.includes(currentValue)) select.value = currentValue;
+            } else if (mode === 'week') {
+                const weeks = [...new Set(expenses.map(item => toLocalDateStr(getMondayOfDate(item.date))))].sort().reverse();
+                select.innerHTML = `<option value="all">ทุกสัปดาห์ (ทั้งหมด)</option>` +
+                    weeks.map(weekStartStr => {
+                        const start = new Date(weekStartStr + 'T00:00:00');
+                        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+                        const label = `${formatDateThai(weekStartStr)} - ${formatDateThai(toLocalDateStr(end))}`;
+                        return `<option value="${weekStartStr}">${label}</option>`;
+                    }).join('');
+                if (weeks.includes(currentValue)) select.value = currentValue;
+            } else if (mode === 'month') {
+                const months = [...new Set(expenses.map(item => item.date.slice(0, 7)))].sort().reverse();
+                select.innerHTML = `<option value="all">ทุกเดือน (ทั้งหมด)</option>` +
+                    months.map(ym => `<option value="${ym}">${formatMonthThai(ym)}</option>`).join('');
+                if (months.includes(currentValue)) select.value = currentValue;
+            }
+        }
+
+        // 2. Charts (Daily, Weekly, Monthly)
+        function getMondayOfDate(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            const day = d.getDay(); // 0 (Sun) - 6 (Sat)
+            const diff = day === 0 ? -6 : 1 - day;
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+        }
+
+        function renderAllCharts() {
+            renderDailyChart();
+            renderWeeklyChart();
+            renderMonthlyChart();
+        }
+
+        function renderDailyChart() {
+            const canvas = document.getElementById('dailyChart');
+            const emptyEl = document.getElementById('daily-chart-empty');
+            if (dailyChartInstance) dailyChartInstance.destroy();
+
+            if (expenses.length === 0) {
+                emptyEl.classList.remove('hidden');
+                canvas.classList.add('opacity-0');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+            canvas.classList.remove('opacity-0');
+
+            const map = {};
+            expenses.forEach(item => {
+                map[item.date] = (map[item.date] || 0) + Number(item.amount);
+            });
+
+            const sortedKeys = Object.keys(map).sort().slice(-14);
+            const labels = sortedKeys.map(k => formatDateThai(k));
+            const values = sortedKeys.map(k => map[k]);
+
+            dailyChartInstance = new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'รายจ่ายรายวัน (บาท)',
+                        data: values,
+                        backgroundColor: 'rgba(225, 29, 72, 0.85)',
+                        hoverBackgroundColor: '#be123c',
+                        borderRadius: 8,
+                        maxBarThickness: 40
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: { label: ctx => ` ${formatCurrency(ctx.raw)}` }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: '"Sarabun", sans-serif', size: 12 },
+                                callback: v => '฿' + v.toLocaleString('th-TH')
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: '"Sarabun", sans-serif', size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderWeeklyChart() {
+            const canvas = document.getElementById('weeklyChart');
+            const emptyEl = document.getElementById('weekly-chart-empty');
+            if (weeklyChartInstance) weeklyChartInstance.destroy();
+
+            if (expenses.length === 0) {
+                emptyEl.classList.remove('hidden');
+                canvas.classList.add('opacity-0');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+            canvas.classList.remove('opacity-0');
+
+            const map = {};
+            expenses.forEach(item => {
+                const monday = getMondayOfDate(item.date);
+                const weekKey = toLocalDateStr(monday);
+                map[weekKey] = (map[weekKey] || 0) + Number(item.amount);
+            });
+
+            const sortedKeys = Object.keys(map).sort().slice(-6);
+            const labels = sortedKeys.map(weekStartStr => {
+                const start = new Date(weekStartStr + 'T00:00:00');
+                const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+                return `${start.getDate()}/${start.getMonth() + 1} - ${end.getDate()}/${end.getMonth() + 1}`;
+            });
+            const values = sortedKeys.map(k => map[k]);
+
+            weeklyChartInstance = new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'รายจ่ายรายสัปดาห์ (บาท)',
+                        data: values,
+                        backgroundColor: 'rgba(245, 158, 11, 0.85)',
+                        hoverBackgroundColor: '#d97706',
+                        borderRadius: 8,
+                        maxBarThickness: 44
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: { label: ctx => ` ${formatCurrency(ctx.raw)}` }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: '"Sarabun", sans-serif', size: 12 },
+                                callback: v => '฿' + v.toLocaleString('th-TH')
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: '"Sarabun", sans-serif', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderMonthlyChart() {
+            const canvas = document.getElementById('monthlyChart');
+            const emptyEl = document.getElementById('monthly-chart-empty');
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+
+            if (expenses.length === 0) {
+                emptyEl.classList.remove('hidden');
+                canvas.classList.add('opacity-0');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+            canvas.classList.remove('opacity-0');
+
+            const map = {};
+            expenses.forEach(item => {
+                const ym = item.date.slice(0, 7);
+                map[ym] = (map[ym] || 0) + Number(item.amount);
+            });
+
+            const sortedKeys = Object.keys(map).sort().slice(-12);
+            const labels = sortedKeys.map(ym => {
+                const [year, month] = ym.split('-');
+                const d = new Date(Number(year), Number(month) - 1, 1);
+                return d.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' });
+            });
+            const values = sortedKeys.map(k => map[k]);
+
+            monthlyChartInstance = new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'รายจ่ายรายเดือน (บาท)',
+                        data: values,
+                        backgroundColor: 'rgba(236, 72, 153, 0.85)',
+                        hoverBackgroundColor: '#db2777',
+                        borderRadius: 8,
+                        maxBarThickness: 44
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: { label: ctx => ` ${formatCurrency(ctx.raw)}` }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: '"Sarabun", sans-serif', size: 12 },
+                                callback: v => '฿' + v.toLocaleString('th-TH')
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: '"Sarabun", sans-serif', size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 3. Expense List Table
+        function renderExpenses() {
+            const filterMode = document.getElementById('filter-mode').value;
+            const filterValue = document.getElementById('filter-value').value || 'all';
+            const keyword = document.getElementById('search-input').value.toLowerCase().trim();
+
+            const filtered = expenses
+                .filter(item => {
+                    let matchPeriod = true;
+                    if (filterMode === 'day' && filterValue !== 'all') {
+                        matchPeriod = item.date === filterValue;
+                    } else if (filterMode === 'week' && filterValue !== 'all') {
+                        const monday = new Date(filterValue + 'T00:00:00');
+                        const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+                        const sundayStr = toLocalDateStr(sunday);
+                        matchPeriod = item.date >= filterValue && item.date <= sundayStr;
+                    } else if (filterMode === 'month' && filterValue !== 'all') {
+                        matchPeriod = item.date.startsWith(filterValue);
+                    }
+
+                    const matchKeyword = !keyword ||
+                        item.title.toLowerCase().includes(keyword) ||
+                        (item.note && item.note.toLowerCase().includes(keyword));
+                    return matchPeriod && matchKeyword;
+                })
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            const tbody = document.getElementById('expenses-body');
+            const emptyState = document.getElementById('empty-state');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(item => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-5 py-3.5 whitespace-nowrap text-xs font-medium text-slate-500 align-top">
+                        ${formatDateThai(item.date)}
+                    </td>
+                    <td class="px-5 py-3.5 align-top">
+                        <div class="font-semibold text-slate-900">${escapeHtml(item.title)}</div>
+                        ${item.note ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(item.note)}</div>` : ''}
+                    </td>
+                    <td class="px-5 py-3.5 text-right whitespace-nowrap font-bold text-rose-600 align-top">
+                        -${formatCurrency(item.amount)}
+                    </td>
+                    <td class="px-5 py-3.5 text-center whitespace-nowrap align-top">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="editExpense('${item.id}')" title="แก้ไข" class="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors">
+                                <i data-lucide="pencil" class="h-4 w-4"></i>
+                            </button>
+                            <button onclick="confirmDelete('${item.id}')" title="ลบ" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                <i data-lucide="trash-2" class="h-4 w-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // 4. Form Handling
+        function handleSaveExpense(e) {
+            e.preventDefault();
+            const id = document.getElementById('ex-id').value;
+            const title = document.getElementById('ex-title').value.trim();
+            const amount = parseFloat(document.getElementById('ex-amount').value);
+            const date = document.getElementById('ex-date').value;
+            const note = document.getElementById('ex-note').value.trim();
+
+            if (!title || !amount || amount <= 0 || !date) return;
+
+            if (id) {
+                const idx = expenses.findIndex(item => item.id === id);
+                if (idx !== -1) {
+                    expenses[idx] = { id, title, amount, date, note };
+                    showToast('แก้ไขรายการเรียบร้อยแล้ว');
+                }
+            } else {
+                expenses.push({
+                    id: 'ex-' + Date.now(),
+                    title,
+                    amount,
+                    date,
+                    note
+                });
+                showToast('บันทึกรายจ่ายเรียบร้อยแล้ว');
+            }
+
+            saveExpenses();
+            resetForm();
+            updateUI();
+        }
+
+        function editExpense(id) {
+            const item = expenses.find(ex => ex.id === id);
+            if (!item) return;
+
+            if (activeTab !== 'home') {
+                switchTab('home');
+            }
+
+            document.getElementById('ex-id').value = item.id;
+            document.getElementById('ex-title').value = item.title;
+            document.getElementById('ex-amount').value = item.amount;
+            document.getElementById('ex-date').value = item.date;
+            document.getElementById('ex-note').value = item.note || '';
+
+            document.getElementById('form-title').innerHTML = `<i data-lucide="pencil" class="h-5 w-5 text-rose-100"></i> แก้ไขรายการรายจ่าย`;
+            document.getElementById('submit-btn').innerHTML = `<i data-lucide="check" class="h-4 w-4"></i> บันทึกการแก้ไข`;
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+            lucide.createIcons();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetForm() {
+            document.getElementById('expense-form').reset();
+            document.getElementById('ex-id').value = '';
+            document.getElementById('ex-title').value = 'อาหาร';
+            document.getElementById('ex-date').value = getTodayOffset(0);
+
+            document.getElementById('form-title').innerHTML = `<i data-lucide="plus-circle" class="h-5 w-5 text-rose-100"></i> บันทึกรายจ่ายใหม่`;
+            document.getElementById('submit-btn').innerHTML = `<i data-lucide="save" class="h-4 w-4"></i> บันทึกรายจ่าย`;
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+            lucide.createIcons();
+        }
+
+        // 5. Confirm Modal
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        function confirmDelete(id) {
+            openConfirmModal('ลบรายการรายจ่าย', 'คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้?', () => {
+                expenses = expenses.filter(item => item.id !== id);
+                if (document.getElementById('ex-id').value === id) resetForm();
+                saveExpenses();
+                updateUI();
+                showToast('ลบรายการเรียบร้อยแล้ว');
+            });
+        }
+
+        function confirmResetAll() {
+            openConfirmModal('ล้างข้อมูลทั้งหมด', 'รายการรายจ่ายทั้งหมดจะถูกลบออกจากเบราว์เซอร์ ยืนยันหรือไม่?', () => {
+                expenses = [];
+                saveExpenses();
+                resetForm();
+                updateUI();
+                showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว');
+            });
+        }
+
+        // Toast Helper
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-16', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-16', 'opacity-0');
+            }, 2500);
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
